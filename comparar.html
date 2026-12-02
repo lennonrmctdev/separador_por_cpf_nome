@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comparar duas tabelas</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f6f9;
+            color: #263238;
+            max-width: 1000px;
+            margin: 36px auto;
+            padding: 20px;
+        }
+        .card {
+            background: #fff;
+            padding: 26px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, .1);
+        }
+        h1 { margin: 0 0 10px; color: #1a73e8; }
+        .intro, .help { color: #5f6b76; line-height: 1.5; }
+        .back { display: inline-block; margin-bottom: 20px; color: #1a73e8; text-decoration: none; }
+        .back:hover { text-decoration: underline; }
+        .tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+        .step {
+            margin: 16px 0;
+            padding: 18px;
+            border: 1px solid #e0e5eb;
+            border-radius: 8px;
+            background: #fafbfd;
+        }
+        .step h2 { margin: 0 0 14px; font-size: 18px; }
+        label { display: block; margin: 12px 0 6px; font-weight: 600; }
+        input, select {
+            width: 100%;
+            min-height: 40px;
+            padding: 8px 10px;
+            border: 1px solid #c8d0d8;
+            border-radius: 5px;
+            background: #fff;
+            font: inherit;
+        }
+        input[type="file"] { padding: 7px; }
+        .file-info { min-height: 38px; margin-top: 10px; color: #52616b; font-size: 14px; }
+        .options { display: grid; grid-template-columns: minmax(220px, .7fr) minmax(250px, 1.3fr); gap: 16px; }
+        .export-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+        .export-columns h3 { margin: 0 0 8px; font-size: 16px; }
+        .column-list { max-height: 220px; overflow-y: auto; padding: 8px 12px; border: 1px solid #dfe3e8; border-radius: 5px; background: #fff; }
+        .column-option, .check-option { display: flex; align-items: center; gap: 8px; font-weight: normal; }
+        .column-option { padding: 3px 0; overflow-wrap: anywhere; }
+        input[type="checkbox"] { width: auto; min-height: auto; margin: 0; }
+        .check-option { margin-top: 16px; font-weight: 600; }
+        button {
+            width: 100%;
+            margin-top: 12px;
+            padding: 13px 18px;
+            border: 0;
+            border-radius: 6px;
+            background: #1a73e8;
+            color: #fff;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover:not(:disabled) { background: #1557b0; }
+        button:disabled { background: #aab4bf; cursor: not-allowed; }
+        #downloadButton { background: #0f9d58; }
+        #downloadButton:hover { background: #0b7d45; }
+        .notice { margin-top: 14px; color: #455a64; }
+        .notice.error { color: #b3261e; }
+        .results { margin-top: 22px; }
+        .summary { font-weight: 600; }
+        .table-wrap { overflow-x: auto; margin-top: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 9px; border: 1px solid #dfe3e8; text-align: left; }
+        th { background: #eef3f8; }
+        @media (max-width: 680px) {
+            body { margin: 14px auto; padding: 10px; }
+            .card { padding: 18px; }
+            .tables, .options, .export-columns { grid-template-columns: 1fr; gap: 0; }
+        }
+    </style>
+</head>
+<body>
+<main class="card">
+    <a class="back" href="index.html">← Voltar à página inicial</a>
+    <h1>Comparar duas tabelas</h1>
+    <p class="intro">Carregue dois arquivos, escolha uma coluna em cada tabela e compare os valores. Os arquivos não são enviados para um servidor.</p>
+
+    <section class="tables" aria-label="Arquivos para comparação">
+        <div class="step">
+            <h2>Tabela 1</h2>
+            <label for="file1">Arquivo tabular</label>
+            <input id="file1" type="file" accept=".xlsx,.xls,.xlsb,.xlsm,.ods,.csv,.tsv,.txt,.html,.dif,.slk,.prn">
+            <div id="info1" class="file-info">Nenhum arquivo carregado.</div>
+            <label for="sheet1">Aba</label>
+            <select id="sheet1" disabled><option value="">Carregue um arquivo</option></select>
+            <label for="column1">Coluna para comparar</label>
+            <select id="column1" disabled><option value="">Selecione uma aba</option></select>
+        </div>
+        <div class="step">
+            <h2>Tabela 2</h2>
+            <label for="file2">Arquivo tabular</label>
+            <input id="file2" type="file" accept=".xlsx,.xls,.xlsb,.xlsm,.ods,.csv,.tsv,.txt,.html,.dif,.slk,.prn">
+            <div id="info2" class="file-info">Nenhum arquivo carregado.</div>
+            <label for="sheet2">Aba</label>
+            <select id="sheet2" disabled><option value="">Carregue um arquivo</option></select>
+            <label for="column2">Coluna para comparar</label>
+            <select id="column2" disabled><option value="">Selecione uma aba</option></select>
+        </div>
+    </section>
+
+    <section class="step">
+        <h2>Regra de comparação</h2>
+        <div class="options">
+            <div>
+                <label for="matchMode">Tipo de correspondência</label>
+                <select id="matchMode">
+                    <option value="like">SQL LIKE (%, _ como curingas)</option>
+                    <option value="contains">Parcial (contém)</option>
+                    <option value="exact">Exata</option>
+                </select>
+            </div>
+            <p class="help">No modo LIKE, cada valor da coluna selecionada na Tabela 2 é usado como padrão: <code>%</code> representa qualquer sequência e <code>_</code> representa um caractere. A comparação ignora maiúsculas, minúsculas e acentos. Use <code>\%</code> ou <code>\_</code> para buscar esses caracteres literalmente.</p>
+        </div>
+        <label for="mainTable">Tabela principal</label>
+        <select id="mainTable">
+            <option value="1">Tabela 1</option>
+            <option value="2">Tabela 2</option>
+        </select>
+        <p class="help">A tabela principal define a ordem da relação e quais registros sem correspondência poderão ser incluídos.</p>
+        <label class="check-option" for="compareAsCpf">
+            <input id="compareAsCpf" type="checkbox">
+            Tratar as colunas selecionadas como CPF
+        </label>
+        <p class="help">Remove pontos, traços, espaços e outros caracteres. A opção é ativada automaticamente quando o nome de uma coluna contém “CPF”; marque-a manualmente se as colunas tiverem outros nomes. Valores com 9 ou 10 dígitos recebem zeros à esquerda.</p>
+        <button id="compareButton" type="button" disabled>Comparar tabelas</button>
+        <div id="notice" class="notice" role="status" aria-live="polite"></div>
+        <div id="results" class="results" hidden>
+            <p id="summary" class="summary"></p>
+            <section id="exportSettings" class="step" hidden>
+                <h2>Configurar relação em Excel</h2>
+                <p class="help">Selecione as colunas que deseja incluir. Os nomes serão mantidos iguais aos das colunas selecionadas.</p>
+                <div class="export-columns">
+                    <div>
+                        <h3>Tabela 1</h3>
+                        <div id="exportColumns1" class="column-list" aria-label="Colunas da Tabela 1"></div>
+                    </div>
+                    <div>
+                        <h3>Tabela 2</h3>
+                        <div id="exportColumns2" class="column-list" aria-label="Colunas da Tabela 2"></div>
+                    </div>
+                </div>
+                <label class="check-option" for="includeUnmatched">
+                    <input id="includeUnmatched" type="checkbox">
+                    <span id="includeUnmatchedLabel">Incluir registros sem relação da Tabela 1 na mesma aba</span>
+                </label>
+            </section>
+            <button id="downloadButton" type="button">Baixar relação em Excel</button>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Linha tabela 1</th><th>Valor tabela 1</th><th>Linha tabela 2</th><th>Valor/padrão tabela 2</th></tr></thead>
+                    <tbody id="preview"></tbody>
+                </table>
+            </div>
+            <p class="help">A prévia mostra até 100 correspondências. Quando incluídos, os dados sem relação ficam na mesma aba, com as colunas do outro lado vazias.</p>
+        </div>
+    </section>
+</main>
+
+<script>
+    const tables = [null, null];
+    const exportColumnCheckboxes = [[], []];
+    let comparisonResult = null;
+    const compareButton = document.getElementById('compareButton');
+    const notice = document.getElementById('notice');
+
+    function normalize(value) {
+        return String(value == null ? '' : value)
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+    }
+
+    function normalizeCpf(value) {
+        let text = String(value == null ? '' : value).trim();
+        if (/^[+-]?\d+(?:[.,]\d+)?e[+-]?\d+$/i.test(text)) {
+            const numericValue = Number(text.replace(',', '.'));
+            if (Number.isFinite(numericValue) && Number.isInteger(numericValue)) {
+                text = numericValue.toFixed(0);
+            }
+        }
+        const digits = text.replace(/\D/g, '');
+        if (digits.length === 0) return '';
+        return digits.length >= 9 && digits.length < 11 ? digits.padStart(11, '0') : digits;
+    }
+
+    function isCpfColumn(header) {
+        return normalize(header).replace(/[^a-z0-9]/g, '').includes('cpf');
+    }
+
+    function updateCpfDetection() {
+        const hasCpfColumn = tables.some((table, index) => {
+            const selectedColumn = document.getElementById(`column${index + 1}`).value;
+            return table && selectedColumn !== ''
+                && isCpfColumn(table.headers[Number(selectedColumn)]);
+        });
+        document.getElementById('compareAsCpf').checked = hasCpfColumn;
+    }
+
+    function updateUnmatchedLabel() {
+        const mainTable = document.getElementById('mainTable').value;
+        document.getElementById('includeUnmatchedLabel').textContent =
+            `Incluir registros sem relação da Tabela ${mainTable} na mesma aba`;
+    }
+
+    function escapeRegex(value) {
+        return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function likePatternToRegex(pattern) {
+        let expression = '';
+        for (let index = 0; index < pattern.length; index++) {
+            const character = pattern[index];
+            if (character === '\\' && index + 1 < pattern.length) {
+                expression += escapeRegex(pattern[++index]);
+            } else if (character === '%') {
+                expression += '.*';
+            } else if (character === '_') {
+                expression += '.';
+            } else {
+                expression += escapeRegex(character);
+            }
+        }
+        return new RegExp(`^${expression}$`, 'su');
+    }
+
+    function invalidateResults() {
+        comparisonResult = null;
+        document.getElementById('results').hidden = true;
+    }
+
+    function renderExportColumns(index, table) {
+        const container = document.getElementById(`exportColumns${index + 1}`);
+        const checkboxes = [];
+        container.innerHTML = '';
+        table.headers.forEach((header, columnIndex) => {
+            const label = document.createElement('label');
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = String(columnIndex);
+            checkbox.checked = true;
+            label.className = 'column-option';
+            label.textContent = header;
+            label.appendChild(checkbox);
+            container.appendChild(label);
+            checkboxes.push(checkbox);
+        });
+        exportColumnCheckboxes[index] = checkboxes;
+    }
+
+    function parseSheet(workbook, sheetName) {
+        const sheet = workbook.Sheets[sheetName];
+        const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
+        if (rawRows.length === 0) {
+            throw new Error(`A aba "${sheetName}" está vazia.`);
+        }
+
+        const firstRow = rawRows[0];
+        const headers = [];
+        const headerCounts = new Map();
+        firstRow.forEach((value, index) => {
+            const base = String(value == null ? '' : value).trim() || `Coluna ${index + 1}`;
+            const count = (headerCounts.get(base) || 0) + 1;
+            headerCounts.set(base, count);
+            headers.push(count > 1 ? `${base} (${count})` : base);
+        });
+        if (headers.length === 0) {
+            throw new Error(`A aba "${sheetName}" não possui cabeçalhos.`);
+        }
+
+        const rows = rawRows.slice(1)
+            .map((values, index) => ({
+                rowNumber: index + 2,
+                values: headers.map((header, columnIndex) => values[columnIndex] == null ? '' : values[columnIndex])
+            }))
+            .filter(row => row.values.some(value => String(value).trim() !== ''));
+
+        return { headers, rows };
+    }
+
+    function updateReadyState() {
+        compareButton.disabled = !tables[0] || !tables[1]
+            || document.getElementById('column1').value === ''
+            || document.getElementById('column2').value === '';
+    }
+
+    function updateSheet(index) {
+        const table = tables[index];
+        const sheetSelect = document.getElementById(`sheet${index + 1}`);
+        const columnSelect = document.getElementById(`column${index + 1}`);
+        if (!table || !sheetSelect.value) {
+            columnSelect.disabled = true;
+            columnSelect.innerHTML = '<option value="">Selecione uma aba</option>';
+            tables[index] = table ? { workbook: table.workbook, fileName: table.fileName, sheetName: '', headers: [], rows: [] } : null;
+            updateReadyState();
+            return;
+        }
+
+        try {
+            const parsed = parseSheet(table.workbook, sheetSelect.value);
+            tables[index] = { workbook: table.workbook, fileName: table.fileName, sheetName: sheetSelect.value, ...parsed };
+            columnSelect.innerHTML = '';
+            parsed.headers.forEach((header, columnIndex) => {
+                const option = document.createElement('option');
+                option.value = String(columnIndex);
+                option.textContent = header;
+                columnSelect.appendChild(option);
+            });
+            columnSelect.disabled = false;
+            document.getElementById(`info${index + 1}`).textContent =
+                `${table.fileName} — ${parsed.rows.length} registros; ${parsed.headers.length} colunas.`;
+            updateCpfDetection();
+        } catch (error) {
+            tables[index] = null;
+            columnSelect.disabled = true;
+            columnSelect.innerHTML = '<option value="">Não foi possível ler a aba</option>';
+            notice.textContent = error.message;
+            notice.className = 'notice error';
+        }
+        updateReadyState();
+    }
+
+    async function loadFile(index, file) {
+        const fileNumber = index + 1;
+        const sheetSelect = document.getElementById(`sheet${fileNumber}`);
+        const columnSelect = document.getElementById(`column${fileNumber}`);
+        tables[index] = null;
+        sheetSelect.disabled = true;
+        columnSelect.disabled = true;
+        document.getElementById(`info${fileNumber}`).textContent = 'Lendo arquivo...';
+        notice.textContent = '';
+        notice.className = 'notice';
+        document.getElementById('results').hidden = true;
+        comparisonResult = null;
+        updateReadyState();
+
+        if (!file) return;
+        try {
+            const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+            if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+                throw new Error('O arquivo não contém abas legíveis.');
+            }
+            tables[index] = { workbook, fileName: file.name, sheetName: '' };
+            sheetSelect.innerHTML = '';
+            workbook.SheetNames.forEach(sheetName => {
+                const option = document.createElement('option');
+                option.value = sheetName;
+                option.textContent = sheetName;
+                sheetSelect.appendChild(option);
+            });
+            sheetSelect.disabled = false;
+            updateSheet(index);
+        } catch (error) {
+            tables[index] = null;
+            document.getElementById(`info${fileNumber}`).textContent = 'Falha ao carregar o arquivo.';
+            notice.textContent = `Não foi possível ler "${file.name}": ${error.message}`;
+            notice.className = 'notice error';
+            updateReadyState();
+        }
+    }
+
+    document.getElementById('file1').addEventListener('change', event => loadFile(0, event.target.files[0]));
+    document.getElementById('file2').addEventListener('change', event => loadFile(1, event.target.files[0]));
+    document.getElementById('sheet1').addEventListener('change', () => { invalidateResults(); updateSheet(0); });
+    document.getElementById('sheet2').addEventListener('change', () => { invalidateResults(); updateSheet(1); });
+    document.getElementById('column1').addEventListener('change', () => { updateCpfDetection(); invalidateResults(); updateReadyState(); });
+    document.getElementById('column2').addEventListener('change', () => { updateCpfDetection(); invalidateResults(); updateReadyState(); });
+    document.getElementById('matchMode').addEventListener('change', invalidateResults);
+    document.getElementById('mainTable').addEventListener('change', () => {
+        updateUnmatchedLabel();
+        invalidateResults();
+    });
+    updateUnmatchedLabel();
+
+    compareButton.addEventListener('click', () => {
+        const first = tables[0];
+        const second = tables[1];
+        const column1 = Number(document.getElementById('column1').value);
+        const column2 = Number(document.getElementById('column2').value);
+        const mode = document.getElementById('matchMode').value;
+        const mainTableIndex = Number(document.getElementById('mainTable').value) - 1;
+        const compareAsCpf = document.getElementById('compareAsCpf').checked;
+        const normalizeValue = compareAsCpf ? normalizeCpf : normalize;
+        const unmatched1 = [];
+        const unmatched2 = [];
+        const matches = [];
+        const matchedSecond = new Set();
+        const secondValues = second.rows.map(row => normalizeValue(row.values[column2]));
+        const matchers = secondValues.map(value => {
+            if (value === '') return null;
+            if (mode === 'exact') return candidate => candidate === value;
+            if (mode === 'contains') return candidate => candidate.includes(value);
+            const pattern = likePatternToRegex(value);
+            return candidate => pattern.test(candidate);
+        });
+
+        for (const row1 of first.rows) {
+            const value1 = normalizeValue(row1.values[column1]);
+            if (value1 === '') {
+                unmatched1.push(row1);
+                continue;
+            }
+            const rowMatches = [];
+            second.rows.forEach((row2, index) => {
+                if (matchers[index] && matchers[index](value1)) {
+                    rowMatches.push({ row1, row2 });
+                    matchedSecond.add(index);
+                }
+            });
+            if (rowMatches.length === 0) unmatched1.push(row1);
+            matches.push(...rowMatches);
+        }
+        second.rows.forEach((row, index) => {
+            if (!matchedSecond.has(index)) unmatched2.push(row);
+        });
+        if (mainTableIndex === 1) {
+            matches.sort((left, right) =>
+                left.row2.rowNumber - right.row2.rowNumber
+                || left.row1.rowNumber - right.row1.rowNumber
+            );
+        }
+
+        comparisonResult = { first, second, matches, unmatched1, unmatched2, mainTableIndex };
+        renderExportColumns(0, first);
+        renderExportColumns(1, second);
+        document.getElementById('exportSettings').hidden = false;
+        document.getElementById('summary').textContent =
+            `Resultado: ${matches.length} correspondência(s), ${unmatched1.length} linha(s) sem correspondência na Tabela 1 e ${unmatched2.length} na Tabela 2.`;
+        const preview = document.getElementById('preview');
+        preview.innerHTML = '';
+        matches.slice(0, 100).forEach(match => {
+            const row = document.createElement('tr');
+            [
+                match.row1.rowNumber,
+                match.row1.values[column1],
+                match.row2.rowNumber,
+                match.row2.values[column2]
+            ].forEach(value => {
+                const cell = document.createElement('td');
+                cell.textContent = String(value);
+                row.appendChild(cell);
+            });
+            preview.appendChild(row);
+        });
+        document.getElementById('results').hidden = false;
+        notice.textContent = 'Comparação concluída.';
+        notice.className = 'notice';
+    });
+
+    document.getElementById('downloadButton').addEventListener('click', () => {
+        if (!comparisonResult) return;
+        const { first, second, matches, unmatched1, unmatched2, mainTableIndex } = comparisonResult;
+        const selectedColumns = exportColumnCheckboxes.map(checkboxes =>
+            checkboxes.filter(checkbox => checkbox.checked).map(checkbox => Number(checkbox.value))
+        );
+        const selectedValues = (row, columns) => columns.map(index => row.values[index]);
+        const relationHeaders = [
+            'Status_Relacao',
+            ...selectedColumns[0].map(index => first.headers[index]),
+            ...selectedColumns[1].map(index => second.headers[index])
+        ];
+        const relationRows = matches.map(({ row1, row2 }) => [
+            'RELACIONADO',
+            ...selectedValues(row1, selectedColumns[0]),
+            ...selectedValues(row2, selectedColumns[1])
+        ]);
+        if (document.getElementById('includeUnmatched').checked) {
+            const primaryUnmatched = mainTableIndex === 0 ? unmatched1 : unmatched2;
+            primaryUnmatched.forEach(row => relationRows.push(mainTableIndex === 0
+                ? [
+                    'SEM_RELACAO',
+                    ...selectedValues(row, selectedColumns[0]),
+                    ...selectedColumns[1].map(() => '')
+                ]
+                : [
+                    'SEM_RELACAO',
+                    ...selectedColumns[0].map(() => ''),
+                    ...selectedValues(row, selectedColumns[1])
+                ]
+            ));
+        }
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(
+            workbook,
+            XLSX.utils.aoa_to_sheet([relationHeaders, ...relationRows]),
+            'Correspondencias'
+        );
+        XLSX.writeFile(workbook, `comparacao_tabelas_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    });
+</script>
+</body>
+</html>

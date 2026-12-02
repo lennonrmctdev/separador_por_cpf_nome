@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extrair dados de uma pasta</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f6f9;
+            color: #263238;
+            max-width: 1000px;
+            margin: 36px auto;
+            padding: 20px;
+        }
+        .card {
+            background: #fff;
+            padding: 26px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, .1);
+        }
+        h1 { margin: 0 0 10px; color: #1a73e8; }
+        h2 { margin: 0 0 12px; font-size: 19px; }
+        .intro, .help { color: #5f6b76; line-height: 1.5; }
+        .back { display: inline-block; margin-bottom: 20px; color: #1a73e8; text-decoration: none; }
+        .back:hover { text-decoration: underline; }
+        .step {
+            margin: 16px 0;
+            padding: 18px;
+            border: 1px solid #e0e5eb;
+            border-radius: 8px;
+            background: #fafbfd;
+        }
+        input[type="file"] { display: block; width: 100%; margin-top: 12px; }
+        input[type="number"] {
+            width: 120px;
+            min-height: 40px;
+            margin-top: 6px;
+            padding: 8px;
+            border: 1px solid #c8d0d8;
+            border-radius: 5px;
+            font: inherit;
+        }
+        button {
+            width: 100%;
+            margin-top: 12px;
+            padding: 13px 18px;
+            border: 0;
+            border-radius: 6px;
+            background: #1a73e8;
+            color: #fff;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:hover:not(:disabled) { background: #1557b0; }
+        button:disabled { background: #aab4bf; cursor: not-allowed; }
+        #downloadButton { background: #0f9d58; }
+        #downloadButton:hover { background: #0b7d45; }
+        .status { margin-top: 14px; color: #455a64; }
+        .warning {
+            margin: 14px 0;
+            padding: 12px 14px;
+            border-left: 4px solid #e6a700;
+            border-radius: 4px;
+            background: #fff8e1;
+            color: #594500;
+            line-height: 1.5;
+        }
+        .log {
+            max-height: 260px;
+            overflow-y: auto;
+            padding: 12px;
+            border-radius: 6px;
+            background: #1e1e1e;
+            color: #e8f5e9;
+            font: 13px/1.5 Consolas, monospace;
+        }
+        .log div { overflow-wrap: anywhere; }
+        .log .error { color: #ff8a80; }
+        .log .warn { color: #ffcc80; }
+        .column-list { max-height: 260px; overflow-y: auto; padding: 8px 12px; border: 1px solid #dfe3e8; border-radius: 5px; background: #fff; }
+        .column-option { display: flex; align-items: center; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
+        .column-option input { width: auto; margin: 0; }
+        .column-actions { display: flex; gap: 8px; }
+        .column-actions button { width: auto; flex: 1; background: #607d8b; }
+        .table-wrap { overflow-x: auto; margin-top: 14px; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 9px; border: 1px solid #dfe3e8; text-align: left; }
+        th { background: #eef3f8; }
+        @media (max-width: 680px) {
+            body { margin: 14px auto; padding: 10px; }
+            .card { padding: 18px; }
+        }
+    </style>
+</head>
+<body>
+<main class="card">
+    <a class="back" href="index.html">← Voltar à página inicial</a>
+    <h1>Extrair dados de uma pasta</h1>
+    <p class="intro">Selecione uma pasta para criar uma planilha com uma linha por arquivo. Você escolhe exatamente quais colunas serão exportadas. Nomes de pessoas ficam como valores em <code>Nome_Identificado</code>, nunca como cabeçalhos.</p>
+
+    <section class="step">
+        <h2>1. Selecionar pasta</h2>
+        <p class="help">Formatos lidos: PDF com texto, DOCX, TXT, CSV e planilhas XLS, XLSX, XLSM, XLSB e ODS. Subpastas também são incluídas.</p>
+        <p class="help">Além de CPF, CNPJ, datas, e-mails e telefones, a extração procura rótulos como “Nome”, “Matrícula”, “Cargo”, “Departamento” e outros campos no formato “Rótulo: valor”. PDFs digitalizados como imagem precisam de OCR, que esta página não executa; revise os resultados porque os modelos dos documentos variam.</p>
+        <p class="warning">Durante a extração, mantenha esta aba aberta e o computador ativo. Não feche nem atualize a página. O navegador pedirá confirmação se você tentar sair; erros em um arquivo serão registrados e a leitura continuará nos próximos.</p>
+        <label for="batchSize">Arquivos por lote</label>
+        <input id="batchSize" type="number" min="1" max="500" value="50">
+        <p class="help">Cada lote gera um Excel separado. No primeiro lote, a página identifica as colunas disponíveis e permite escolhê-las; essa seleção será usada nos demais lotes. Baixe cada lote para iniciar o próximo. Até 3 arquivos são processados simultaneamente.</p>
+        <input id="folderInput" type="file" webkitdirectory directory multiple accept=".pdf,.docx,.txt,.csv,.xls,.xlsx,.xlsm,.xlsb,.ods">
+        <div id="folderInfo" class="status">Nenhuma pasta selecionada.</div>
+        <button id="processButton" type="button" disabled>Processar primeiro lote</button>
+    </section>
+
+    <section class="step">
+        <h2>2. Extração</h2>
+        <p id="progress" class="status" role="status" aria-live="polite">Aguardando uma pasta.</p>
+        <div id="log" class="log" aria-live="polite"></div>
+        <section id="columnSelection" class="step" hidden>
+            <h2>Colunas identificadas no primeiro lote</h2>
+            <p id="columnScanSummary" class="help"></p>
+            <div class="column-actions">
+                <button id="selectAllColumns" type="button">Selecionar todas</button>
+                <button id="clearOptionalColumns" type="button">Limpar seleção</button>
+            </div>
+            <div id="columnOptions" class="column-list" role="group" aria-label="Colunas para exportar"></div>
+            <button id="confirmColumnsButton" type="button">Confirmar colunas e gerar Excel</button>
+        </section>
+        <button id="downloadButton" type="button" hidden></button>
+    </section>
+
+    <section id="previewSection" class="step" hidden>
+        <h2>Prévia do resultado</h2>
+        <p id="resultSummary" class="status"></p>
+        <div class="table-wrap">
+            <table>
+                <thead id="previewHeader"></thead>
+                <tbody id="preview"></tbody>
+            </table>
+        </div>
+        <p class="help">A prévia mostra até 100 arquivos do lote atual. O Excel contém somente as colunas selecionadas e limita o texto extraído a 32.767 caracteres por arquivo.</p>
+    </section>
+</main>
+
+<script>
+    if (typeof pdfjsLib !== 'undefined') {
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const folderInput = document.getElementById('folderInput');
+    const batchSizeInput = document.getElementById('batchSize');
+    const processButton = document.getElementById('processButton');
+    const downloadButton = document.getElementById('downloadButton');
+    const logElement = document.getElementById('log');
+    let selectedFiles = [];
+    let filesToProcess = [];
+    let extractedRows = [];
+    let isProcessing = false;
+    let workflowActive = false;
+    let nextFileIndex = 0;
+    let batchNumber = 0;
+    let currentBatchBlob = null;
+    let selectedExportColumns = null;
+    let columnCheckboxes = [];
+    let currentBatchFailures = 0;
+
+    window.addEventListener('beforeunload', event => {
+        if (!workflowActive) return;
+        event.preventDefault();
+        event.returnValue = '';
+    });
+
+    function addLog(message, type) {
+        const line = document.createElement('div');
+        if (type) line.className = type;
+        line.textContent = message;
+        logElement.appendChild(line);
+        logElement.scrollTop = logElement.scrollHeight;
+    }
+
+    function getExtension(fileName) {
+        const lastDot = fileName.lastIndexOf('.');
+        return lastDot < 0 ? '' : fileName.slice(lastDot + 1).toLowerCase();
+    }
+
+    function uniqueMatches(text, regex, transform) {
+        const values = [];
+        let match;
+        const matcher = new RegExp(regex.source, regex.flags);
+        while ((match = matcher.exec(text)) !== null) {
+            const value = (transform ? transform(match[0]) : match[0]).trim();
+            if (value && !values.includes(value)) values.push(value);
+            if (match[0] === '') matcher.lastIndex++;
+        }
+        return values.join(' | ');
+    }
+
+    function normalizeFieldLabel(label) {
+        return label.normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+    }
+
+    const labeledFieldGroups = [
+        ['CPF', ['cpf']],
+        ['CNPJ', ['cnpj']],
+        ['Nome_Identificado', ['nome completo', 'nome do titular', 'nome do cliente', 'nome', 'titular', 'cliente', 'beneficiario', 'beneficiário', 'responsavel', 'responsável']],
+        ['Matricula', ['matricula funcional', 'matrícula funcional', 'matricula do funcionario', 'matrícula do funcionário', 'matricula do colaborador', 'matrícula do colaborador', 'numero da matricula', 'número da matrícula', 'numero de matricula', 'número de matrícula', 'numero matricula', 'matricula', 'matrícula', 'registro funcional']],
+        ['RG', ['registro geral', 'identidade', 'rg']],
+        ['PIS_PASEP', ['pis/pasep', 'pis pasep', 'pasep', 'pis', 'nis']],
+        ['Data_Nascimento', ['data de nascimento', 'data nascimento', 'nascimento']],
+        ['Data_Admissao', ['data de admissao', 'data de admissão', 'admissao', 'admissão']],
+        ['Numero_Contrato', ['numero do contrato', 'número do contrato', 'numero contrato', 'contrato']],
+        ['Codigo', ['codigo do funcionario', 'código do funcionário', 'codigo do colaborador', 'código do colaborador', 'codigo', 'código']],
+        ['Cargo', ['cargo', 'funcao', 'função']],
+        ['Departamento', ['departamento', 'setor']],
+        ['Empresa', ['razao social', 'razão social', 'empresa', 'empregador']],
+        ['Centro_de_Custo', ['centro de custo']],
+        ['Filial', ['filial']],
+        ['Unidade', ['unidade']],
+        ['Endereco', ['endereco', 'endereço']],
+        ['CEP', ['cep']],
+        ['Cidade', ['municipio', 'município', 'cidade']],
+        ['Estado', ['estado', 'uf']],
+        ['Valor', ['valor']],
+        ['Salario', ['salario', 'salário']],
+        ['Vencimento', ['data de vencimento', 'vencimento']],
+        ['Numero_Documento', ['numero do documento', 'número do documento', 'numero documento', 'documento']],
+        ['Numero_Processo', ['numero do processo', 'número do processo', 'processo']],
+        ['Banco', ['banco']],
+        ['Agencia', ['agencia', 'agência']],
+        ['Conta', ['conta']],
+        ['Emails', ['e-mail', 'email']],
+        ['Telefones', ['telefone', 'celular']],
+        ['Datas', ['data']]
+    ];
+    const labeledAliasMap = new Map();
+    const labeledAliasEntries = [];
+    labeledFieldGroups.forEach(([column, aliases]) => {
+        aliases.forEach(alias => {
+            labeledAliasMap.set(normalizeFieldLabel(alias), column);
+            labeledAliasEntries.push(alias);
+        });
+    });
+    const labeledAliases = Array.from(new Set(labeledAliasEntries))
+        .sort((left, right) => right.length - left.length);
+    const labeledPatternSource =
+        `(?:^|[\\s,;|])(${labeledAliases.map(alias => alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\s*[:=\\-\\t]\\s*`;
+    const fieldsAlreadyDetectedByPattern = new Set(['CPF', 'CNPJ', 'Datas', 'Emails', 'Telefones']);
+
+    function addFieldValue(fields, column, value) {
+        const cleanedValue = String(value).trim().replace(/[,;|]+$/, '').trim();
+        if (!cleanedValue) return;
+        const existing = fields[column] ? fields[column].split(' | ') : [];
+        if (!existing.includes(cleanedValue)) fields[column] = [...existing, cleanedValue].join(' | ');
+    }
+
+    function addOtherField(fields, label, value) {
+        const cleanedLabel = String(label).trim().replace(/\s+/g, ' ');
+        if (!cleanedLabel || !String(value).trim()) return;
+        addFieldValue(fields, 'Outros_Campos_Identificados', `${cleanedLabel}: ${String(value).trim()}`);
+    }
+
+    function extractLabeledFields(text, fields) {
+        const matches = Array.from(text.matchAll(new RegExp(labeledPatternSource, 'gi')));
+        matches.forEach((match, index) => {
+            const valueStart = match.index + match[0].length;
+            const nextLabel = index + 1 < matches.length ? matches[index + 1].index : text.length;
+            const lineEndings = ['\n', '\r', ';', '|']
+                .map(separator => text.indexOf(separator, valueStart))
+                .filter(position => position >= 0);
+            const valueEnd = Math.min(nextLabel, ...lineEndings);
+            const label = normalizeFieldLabel(match[1]);
+            const column = labeledAliasMap.get(label);
+            if (!column) return;
+            if (fieldsAlreadyDetectedByPattern.has(column)) return;
+            addFieldValue(fields, column, text.slice(valueStart, valueEnd));
+        });
+
+        const knownLabelPattern = new RegExp(labeledPatternSource, 'i');
+        text.split(/[\r\n;|]+/).forEach(line => {
+            if (knownLabelPattern.test(line) || /^\s*aba\s*:/i.test(line)) return;
+            const match = line.match(/^\s*([A-ZÀ-ÖØ-Þa-zà-öø-ÿ][^:=\-\t]{1,59}?)\s*[:=\-\t]\s*(.*?)\s*$/);
+            if (!match || /[.!?]/.test(match[1])) return;
+            if (normalizeFieldLabel(match[1]).split(' ').length > 7) return;
+            addOtherField(fields, match[1], match[2]);
+        });
+    }
+
+    function extractIdentifiedFields(text) {
+        const cnpjPattern = /(?:^|[^\d])(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})(?!\d)/g;
+        const cpfPattern = /(?:^|[^\d])(\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2})(?!\d)/g;
+        const withoutCnpj = text.replace(cnpjPattern, ' ');
+        const withoutDocuments = withoutCnpj.replace(cpfPattern, ' ');
+        const emailPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+        const datePattern = /\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/g;
+        const phonePattern = /(?:^|[^\d])((?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9\d{4}|[2-9]\d{3})[-.\s]?\d{4})(?!\d)/g;
+
+        const fields = {
+            CPF: uniqueMatches(withoutCnpj, cpfPattern, value => value.replace(/\D/g, '')),
+            CNPJ: uniqueMatches(text, cnpjPattern, value => value.replace(/\D/g, '')),
+            Nome_Identificado: '',
+            Outros_Campos_Identificados: '',
+            Datas: uniqueMatches(text, datePattern),
+            Emails: uniqueMatches(text, emailPattern),
+            Telefones: uniqueMatches(withoutDocuments, phonePattern)
+        };
+        extractLabeledFields(text, fields);
+        return fields;
+    }
+
+    async function readPdf(file, onProgress) {
+        if (typeof pdfjsLib === 'undefined') {
+            throw new Error('A biblioteca de leitura de PDF não foi carregada. Verifique a conexão e recarregue a página.');
+        }
+        const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+        const pages = [];
+        try {
+            for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+                if (onProgress) onProgress(`Página ${pageNumber} de ${pdf.numPages}: ${file.name}`);
+                const page = await pdf.getPage(pageNumber);
+                const content = await page.getTextContent();
+                const lines = [];
+                let currentLine = [];
+                let currentY = null;
+                content.items.forEach(item => {
+                    const value = String(item.str || '').trim();
+                    if (!value) return;
+                    const y = Array.isArray(item.transform) ? Number(item.transform[5]) : null;
+                    if (currentLine.length && y !== null && currentY !== null && Math.abs(y - currentY) > 2) {
+                        lines.push(currentLine.join(' '));
+                        currentLine = [];
+                    }
+                    currentLine.push(value);
+                    currentY = y;
+                });
+                if (currentLine.length) lines.push(currentLine.join(' '));
+                pages.push(lines.join('\n'));
+            }
+            return pages.join('\n');
+        } finally {
+            await pdf.destroy();
+        }
+    }
+
+    async function readDocument(file, extension, onProgress) {
+        if (extension === 'pdf') return readPdf(file, onProgress);
+        if (extension === 'docx') {
+            if (typeof mammoth === 'undefined') {
+                throw new Error('A biblioteca de leitura de DOCX não foi carregada. Verifique a conexão e recarregue a página.');
+            }
+            const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+            return result.value;
+        }
+        if (extension === 'txt') return file.text();
+        if (['csv', 'xls', 'xlsx', 'xlsm', 'xlsb', 'ods'].includes(extension)) {
+            if (typeof XLSX === 'undefined') {
+                throw new Error('A biblioteca de planilhas não foi carregada. Verifique a conexão e recarregue a página.');
+            }
+            const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+            return workbook.SheetNames.map(sheetName => {
+                const content = XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName]);
+                return `Aba: ${sheetName}\n${content}`;
+            }).join('\n\n');
+        }
+        throw new Error(`Formato .${extension || '(sem extensão)'} não suportado.`);
+    }
+
+    async function extractFile(file, onProgress) {
+        const fileName = file.webkitRelativePath || file.name;
+        const extension = getExtension(file.name);
+        const record = {
+            Nome_Arquivo: fileName,
+            Extensao: extension ? `.${extension}` : '',
+            Tamanho_Bytes: file.size,
+            CPF: '',
+            CNPJ: '',
+            Nome_Identificado: '',
+            Datas: '',
+            Emails: '',
+            Telefones: '',
+            Texto_Extraido: '',
+            Status_Leitura: ''
+        };
+
+        try {
+            const text = await readDocument(file, extension, onProgress);
+            const fields = extractIdentifiedFields(text);
+            Object.assign(record, fields);
+            record.Texto_Extraido = text.slice(0, 32767);
+            record.Status_Leitura = text.trim()
+                ? (text.length > 32767 ? 'OK - texto truncado no limite do Excel' : 'OK')
+                : 'Nenhum texto extraído; PDF digitalizado pode exigir OCR';
+        } catch (error) {
+            record.Status_Leitura = `ERRO: ${error.message}`;
+        }
+        return record;
+    }
+
+    folderInput.addEventListener('change', event => {
+        if (workflowActive) return;
+        selectedFiles = Array.from(event.target.files || []);
+        filesToProcess = [];
+        extractedRows = [];
+        nextFileIndex = 0;
+        batchNumber = 0;
+        currentBatchBlob = null;
+        selectedExportColumns = null;
+        columnCheckboxes = [];
+        logElement.innerHTML = '';
+        downloadButton.hidden = true;
+        document.getElementById('columnSelection').hidden = true;
+        document.getElementById('previewSection').hidden = true;
+        processButton.disabled = selectedFiles.length === 0;
+        processButton.textContent = 'Processar primeiro lote';
+        document.getElementById('folderInfo').textContent = selectedFiles.length
+            ? `${selectedFiles.length} arquivo(s) encontrados; serão processados em lotes.`
+            : 'Nenhuma pasta selecionada.';
+        document.getElementById('progress').textContent = selectedFiles.length
+            ? `Pronto para processar em lotes de ${batchSizeInput.value} arquivos.`
+            : 'Aguardando uma pasta.';
+    });
+
+    async function processBatch(files, batchIndex, totalBatches) {
+        const rows = new Array(files.length);
+        const workers = Math.min(3, files.length);
+        let nextIndex = 0;
+        let completed = 0;
+        let failures = 0;
+
+        async function runWorker() {
+            while (true) {
+                const index = nextIndex++;
+                if (index >= files.length) return;
+                const file = files[index];
+                document.getElementById('progress').textContent =
+                    `Lote ${batchIndex} de ${totalBatches}: lendo ${file.name} (${completed} de ${files.length} concluídos).`;
+                try {
+                    rows[index] = await extractFile(file, message => {
+                        document.getElementById('progress').textContent =
+                            `Lote ${batchIndex} de ${totalBatches}: ${message}`;
+                    });
+                } catch (error) {
+                    const message = error instanceof Error ? error.message : String(error);
+                    rows[index] = {
+                        Nome_Arquivo: file.webkitRelativePath || file.name,
+                        Extensao: getExtension(file.name),
+                        Tamanho_Bytes: file.size,
+                        CPF: '',
+                        CNPJ: '',
+                        Nome_Identificado: '',
+                        Outros_Campos_Identificados: '',
+                        Datas: '',
+                        Emails: '',
+                        Telefones: '',
+                        Texto_Extraido: '',
+                        Status_Leitura: `ERRO: ${message}`
+                    };
+                }
+
+                completed++;
+                if (rows[index].Status_Leitura.startsWith('ERRO:')) {
+                    failures++;
+                    addLog(`${rows[index].Nome_Arquivo} — ${rows[index].Status_Leitura}`, 'error');
+                } else if (rows[index].Status_Leitura !== 'OK') {
+                    addLog(`${rows[index].Nome_Arquivo} — ${rows[index].Status_Leitura}`, 'warn');
+                } else {
+                    addLog(`${rows[index].Nome_Arquivo} — dados extraídos.`);
+                }
+                document.getElementById('progress').textContent =
+                    `Lote ${batchIndex} de ${totalBatches}: ${completed} de ${files.length} arquivos concluídos.`;
+            }
+        }
+
+        await Promise.all(Array.from({ length: workers }, () => runWorker()));
+        return { rows, failures };
+    }
+
+    function findAvailableColumns(rows) {
+        const standardColumns = [
+            'Nome_Arquivo', 'Extensao', 'Tamanho_Bytes', 'CPF', 'CNPJ',
+            'Nome_Identificado', 'Matricula', 'RG', 'Outros_Campos_Identificados',
+            'Datas', 'Emails', 'Telefones', 'Texto_Extraido', 'Status_Leitura'
+        ];
+        const additionalColumns = Array.from(new Set(rows.flatMap(row =>
+            Object.keys(row).filter(column => !standardColumns.includes(column))
+        )));
+        return [...standardColumns, ...additionalColumns].filter(column =>
+            column === 'Nome_Arquivo'
+            || column === 'Outros_Campos_Identificados'
+            || rows.some(row => String(row[column] == null ? '' : row[column]).trim() !== '')
+        );
+    }
+
+    function renderColumnChoices(rows) {
+        const columns = findAvailableColumns(rows);
+        const options = document.getElementById('columnOptions');
+        options.innerHTML = '';
+        columnCheckboxes = [];
+        columns.forEach(column => {
+            const label = document.createElement('label');
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = column;
+            checkbox.checked = false;
+            checkbox.disabled = false;
+            label.className = 'column-option';
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(column));
+            options.appendChild(label);
+            columnCheckboxes.push(checkbox);
+        });
+        document.getElementById('columnScanSummary').textContent =
+            `${columns.length} colunas encontradas no primeiro lote. Nenhuma coluna vem selecionada automaticamente. O Excel será gerado somente com as colunas marcadas.`;
+    }
+
+    function prepareCurrentBatchDownload() {
+        if (!selectedExportColumns || extractedRows.length === 0) return;
+        const workbook = XLSX.utils.book_new();
+        const projectedRows = extractedRows.map(row => {
+            const projected = {};
+            selectedExportColumns.forEach(column => {
+                projected[column] = row[column] == null ? '' : row[column];
+            });
+            return projected;
+        });
+        const worksheet = XLSX.utils.json_to_sheet(projectedRows, {
+            header: selectedExportColumns
+        });
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Dados_Extraidos');
+        const workbookData = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+        currentBatchBlob = new Blob([workbookData], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        });
+
+        const batchText = `Lote ${batchNumber}: ${extractedRows.length} arquivo(s), ${currentBatchFailures} erro(s).`;
+        document.getElementById('progress').textContent =
+            `${batchText} Baixe o Excel para liberar a memória e continuar.`;
+        document.getElementById('resultSummary').textContent = batchText;
+        renderPreview(extractedRows);
+        document.getElementById('columnSelection').hidden = true;
+        downloadButton.textContent = nextFileIndex < filesToProcess.length
+            ? `Baixar lote ${batchNumber} e processar o próximo`
+            : `Baixar lote ${batchNumber} e concluir`;
+        downloadButton.hidden = false;
+    }
+
+    document.getElementById('selectAllColumns').addEventListener('click', () => {
+        columnCheckboxes.forEach(checkbox => {
+            checkbox.checked = true;
+        });
+    });
+
+    document.getElementById('clearOptionalColumns').addEventListener('click', () => {
+        columnCheckboxes.forEach(checkbox => {
+            checkbox.checked = false;
+        });
+    });
+
+    document.getElementById('confirmColumnsButton').addEventListener('click', () => {
+        selectedExportColumns = columnCheckboxes
+            .filter(checkbox => checkbox.checked)
+            .map(checkbox => checkbox.value);
+        if (selectedExportColumns.length === 0) {
+            document.getElementById('progress').textContent =
+                'Selecione pelo menos uma coluna para gerar o Excel.';
+            return;
+        }
+        try {
+            prepareCurrentBatchDownload();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            document.getElementById('progress').textContent =
+                'Não foi possível gerar o Excel. Revise as colunas e tente novamente.';
+            addLog(`Erro ao gerar o lote ${batchNumber}: ${message}`, 'error');
+        }
+    });
+
+    async function processNextBatch() {
+        if (isProcessing || nextFileIndex >= filesToProcess.length) return;
+        isProcessing = true;
+        processButton.disabled = true;
+        downloadButton.hidden = true;
+        document.getElementById('previewSection').hidden = true;
+        logElement.innerHTML = '';
+        extractedRows = [];
+
+        const batchSize = Number(batchSizeInput.value);
+        const batchStart = nextFileIndex;
+        const batchEnd = Math.min(batchStart + batchSize, filesToProcess.length);
+        const batchIndex = batchNumber + 1;
+        const totalBatches = Math.ceil(filesToProcess.length / batchSize);
+        const batchFiles = filesToProcess.slice(batchStart, batchEnd);
+
+        try {
+            if (typeof XLSX === 'undefined') {
+                throw new Error('A biblioteca para gerar Excel não foi carregada. Verifique a conexão e recarregue a página.');
+            }
+            const result = await processBatch(batchFiles, batchIndex, totalBatches);
+            extractedRows = result.rows;
+            batchNumber = batchIndex;
+            nextFileIndex = batchEnd;
+            currentBatchFailures = result.failures;
+            if (selectedExportColumns === null) {
+                renderColumnChoices(extractedRows);
+                document.getElementById('columnSelection').hidden = false;
+                document.getElementById('progress').textContent =
+                    'Varredura do primeiro lote concluída. Selecione as colunas para gerar o Excel.';
+                return;
+            }
+            prepareCurrentBatchDownload();
+        } catch (error) {
+            currentBatchBlob = null;
+            nextFileIndex = batchStart;
+            batchNumber = batchIndex - 1;
+            const message = error instanceof Error ? error.message : String(error);
+            document.getElementById('progress').textContent =
+                `O lote ${batchIndex} não foi concluído. Tente novamente.`;
+            addLog(`Erro ao preparar o lote: ${message}`, 'error');
+            processButton.textContent = `Tentar novamente o lote ${batchIndex}`;
+            processButton.disabled = false;
+        } finally {
+            isProcessing = false;
+        }
+    }
+
+    processButton.addEventListener('click', async () => {
+        if (isProcessing || selectedFiles.length === 0) return;
+        if (!workflowActive) {
+            const batchSize = Number(batchSizeInput.value);
+            if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 500) {
+                document.getElementById('progress').textContent =
+                    'Informe um tamanho de lote entre 1 e 500 arquivos.';
+                return;
+            }
+            filesToProcess = selectedFiles.slice();
+            nextFileIndex = 0;
+            batchNumber = 0;
+            extractedRows = [];
+            currentBatchBlob = null;
+            selectedExportColumns = null;
+            document.getElementById('columnSelection').hidden = true;
+            workflowActive = true;
+            folderInput.disabled = true;
+            batchSizeInput.disabled = true;
+        }
+        await processNextBatch();
+    });
+
+    function renderPreview(rows) {
+        const header = document.getElementById('previewHeader');
+        const preview = document.getElementById('preview');
+        header.innerHTML = '';
+        preview.innerHTML = '';
+
+        if (!selectedExportColumns) return;
+
+        const headerRow = document.createElement('tr');
+        selectedExportColumns.forEach(column => {
+            const th = document.createElement('th');
+            th.textContent = column;
+            headerRow.appendChild(th);
+        });
+        header.appendChild(headerRow);
+
+        rows.slice(0, 100).forEach(record => {
+            const row = document.createElement('tr');
+            selectedExportColumns.forEach(column => {
+                const cell = document.createElement('td');
+                cell.textContent = record[column] == null ? '' : String(record[column]);
+                row.appendChild(cell);
+            });
+            preview.appendChild(row);
+        });
+        document.getElementById('previewSection').hidden = false;
+    }
+
+    downloadButton.addEventListener('click', async () => {
+        if (!currentBatchBlob || isProcessing) return;
+        try {
+            const objectUrl = URL.createObjectURL(currentBatchBlob);
+            const link = document.createElement('a');
+            link.href = objectUrl;
+            link.download = `dados_extraidos_lote_${String(batchNumber).padStart(3, '0')}.xlsx`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            addLog(`Não foi possível iniciar o download do lote ${batchNumber}: ${message}`, 'error');
+            return;
+        }
+
+        currentBatchBlob = null;
+        extractedRows = [];
+        downloadButton.hidden = true;
+        document.getElementById('previewSection').hidden = true;
+        if (nextFileIndex < filesToProcess.length) {
+            await processNextBatch();
+            return;
+        }
+
+        workflowActive = false;
+        folderInput.disabled = false;
+        batchSizeInput.disabled = false;
+        processButton.disabled = selectedFiles.length === 0;
+        processButton.textContent = 'Processar novamente';
+        document.getElementById('progress').textContent =
+            `Concluído: ${filesToProcess.length} arquivo(s) processado(s) em ${batchNumber} lote(s).`;
+    });
+</script>
+</body>
+</html>

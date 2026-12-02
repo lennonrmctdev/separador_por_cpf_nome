@@ -3,311 +3,75 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Separador de Arquivos por Nome e CPF + Relatório Excel</title>
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <title>Ferramentas de planilhas e arquivos</title>
     <style>
+        * { box-sizing: border-box; }
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f4f6f9;
-            color: #333;
-            max-width: 820px;
-            margin: 40px auto;
+            background: #f4f6f9;
+            color: #263238;
+            max-width: 900px;
+            margin: 48px auto;
             padding: 20px;
         }
-        .card {
+        main {
             background: #fff;
-            padding: 25px;
+            padding: 32px;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, .1);
+        }
+        h1 { margin-top: 0; color: #1a73e8; }
+        .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 28px; }
+        .tool {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 22px;
+            border: 1px solid #e0e5eb;
             border-radius: 10px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            background: #fafbfd;
         }
-        h2 { margin-top: 0; color: #1a73e8; }
-        .step {
-            margin-bottom: 18px;
-            padding: 15px;
-            border: 1px solid #e0e0e0;
-            border-radius: 8px;
-            background: #fafafa;
-        }
-        .step label { font-weight: bold; display: block; margin-bottom: 8px; }
-        button {
-            background-color: #1a73e8;
-            color: white;
-            border: none;
-            padding: 10px 18px;
+        .tool h2 { margin: 0; font-size: 20px; }
+        .tool p { margin: 0; color: #5f6b76; line-height: 1.5; }
+        .tool a {
+            display: inline-block;
+            margin-top: auto;
+            padding: 10px 16px;
             border-radius: 6px;
-            cursor: pointer;
-            font-size: 14px;
+            background: #1a73e8;
+            color: #fff;
             font-weight: 600;
+            text-decoration: none;
         }
-        button:hover { background-color: #1557b0; }
-        button:disabled { background-color: #ccc; cursor: not-allowed; }
-        .btn-success {
-            background-color: #28a745;
-            width: 100%;
-            font-size: 16px;
-            padding: 14px;
+        .tool a:hover { background: #1557b0; }
+        @media (max-width: 520px) {
+            body { margin: 16px auto; padding: 12px; }
+            main { padding: 22px; }
         }
-        .btn-success:hover { background-color: #218838; }
-        .btn-download {
-            background-color: #0f9d58;
-            width: 100%;
-            font-size: 15px;
-            padding: 12px;
-            margin-top: 12px;
-        }
-        .btn-download:hover { background-color: #0b7d45; }
-        .status-text { margin-left: 10px; font-size: 14px; color: #555; }
-        .config-cols { display: flex; gap: 15px; margin-top: 10px; }
-        .config-cols input {
-            padding: 8px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            width: 100%;
-            box-sizing: border-box;
-        }
-        #log {
-            margin-top: 20px;
-            background: #1e1e1e;
-            color: #00ff88;
-            padding: 15px;
-            border-radius: 8px;
-            height: 240px;
-            overflow-y: auto;
-            font-family: monospace;
-            font-size: 13px;
-            line-height: 1.5;
-        }
-        .warn { color: #ffcc00; }
-        .err { color: #ff5555; }
     </style>
 </head>
 <body>
-
-<div class="card">
-    <h2>📂 Separador de Arquivos + Relatório Excel</h2>
-    <p style="font-size: 14px; color: #666;">
-        Use no Chrome, Edge ou Brave via Live Server. Os arquivos encontrados são <b>copiados</b> para o destino e uma planilha com o resultado é gerada para download.
-    </p>
-
-    <!-- Passo 1: Excel -->
-    <div class="step">
-        <label>1. Selecione a planilha Excel (.xlsx, .xls, .csv):</label>
-        <input type="file" id="excelInput" accept=".xlsx, .xls, .csv" />
-        <div class="config-cols">
-            <div>
-                <small>Nome exato da coluna de <b>Nome</b>:</small>
-                <input type="text" id="colNome" value="Nome" placeholder="Ex: Nome">
-            </div>
-            <div>
-                <small>Nome exato da coluna de <b>CPF</b>:</small>
-                <input type="text" id="colCpf" value="CPF" placeholder="Ex: CPF">
-            </div>
-        </div>
-    </div>
-
-    <!-- Passo 2: Pasta Origem -->
-    <div class="step">
-        <label>2. Pasta de origem (arquivos misturados):</label>
-        <button id="btnOrigem">Selecionar Pasta de Origem</button>
-        <span id="txtOrigem" class="status-text">Nenhuma pasta selecionada</span>
-    </div>
-
-    <!-- Passo 3: Pasta Destino -->
-    <div class="step">
-        <label>3. Pasta de destino (arquivos separados):</label>
-        <button id="btnDestino">Selecionar Pasta de Destino</button>
-        <span id="txtDestino" class="status-text">Nenhuma pasta selecionada</span>
-    </div>
-
-    <!-- Passo 4: Executar -->
-    <button id="btnProcessar" class="btn-success" disabled>🚀 Iniciar Busca, Separação e Gerar Excel</button>
-    <button id="btnBaixarNovamente" class="btn-download" style="display: none;">⬇️ Baixar Planilha de Resultado Novamente</button>
-
-    <div id="log">Aguardando configurações...</div>
-</div>
-
-<script>
-    let listaPlanilha = [];
-    let dadosRelatorio = [];
-    let dirOrigemHandle = null;
-    let dirDestinoHandle = null;
-
-    const logEl = document.getElementById('log');
-    const btnProcessar = document.getElementById('btnProcessar');
-    const btnBaixarNovamente = document.getElementById('btnBaixarNovamente');
-
-    function log(msg, type = '') {
-        const span = document.createElement('div');
-        span.className = type;
-        span.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
-        logEl.appendChild(span);
-        logEl.scrollTop = logEl.scrollHeight;
-    }
-
-    function normalizarTexto(texto) {
-        if (!texto) return '';
-        return String(texto)
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase()
-            .trim();
-    }
-
-    function limparCPF(cpf) {
-        if (!cpf) return '';
-        return String(cpf).replace(/\D/g, '');
-    }
-
-    function verificarPronto() {
-        if (listaPlanilha.length > 0 && dirOrigemHandle && dirDestinoHandle) {
-            btnProcessar.disabled = false;
-        }
-    }
-
-    function gerarEDownloadExcel(linhas) {
-        const wb = XLSX.utils.book_new();
-        const ws = XLSX.utils.json_to_sheet(linhas);
-        XLSX.utils.book_append_sheet(wb, ws, 'Resultado_Busca');
-
-        const hoje = new Date().toISOString().slice(0, 10);
-        const nomeArquivo = `resultado_busca_${hoje}.xlsx`;
-        XLSX.writeFile(wb, nomeArquivo);
-        log(`📊 Planilha gerada e baixada: ${nomeArquivo}`, 'warn');
-    }
-
-    // 1. Leitura do Excel
-    document.getElementById('excelInput').addEventListener('change', async (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-
-        const data = await file.arrayBuffer();
-        const workbook = XLSX.read(data);
-        const primeiraAba = workbook.Sheets[workbook.SheetNames[0]];
-        listaPlanilha = XLSX.utils.sheet_to_json(primeiraAba);
-
-        log(`Planilha carregada: ${listaPlanilha.length} registros encontrados.`);
-        if (listaPlanilha.length > 0) {
-            log(`Colunas detectadas: ${Object.keys(listaPlanilha[0]).join(', ')}`, 'warn');
-        }
-        verificarPronto();
-    });
-
-    // 2. Pasta Origem
-    document.getElementById('btnOrigem').addEventListener('click', async () => {
-        try {
-            dirOrigemHandle = await window.showDirectoryPicker({ mode: 'read' });
-            document.getElementById('txtOrigem').textContent = `📁 ${dirOrigemHandle.name}`;
-            log(`Pasta de origem definida: ${dirOrigemHandle.name}`);
-            verificarPronto();
-        } catch (err) {
-            log('Seleção de origem cancelada.', 'warn');
-        }
-    });
-
-    // 3. Pasta Destino
-    document.getElementById('btnDestino').addEventListener('click', async () => {
-        try {
-            dirDestinoHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-            document.getElementById('txtDestino').textContent = `📁 ${dirDestinoHandle.name}`;
-            log(`Pasta de destino definida: ${dirDestinoHandle.name}`);
-            verificarPronto();
-        } catch (err) {
-            log('Seleção de destino cancelada.', 'warn');
-        }
-    });
-
-    // Botão extra para baixar o relatório novamente sem reprocessar
-    btnBaixarNovamente.addEventListener('click', () => {
-        if (dadosRelatorio.length > 0) {
-            gerarEDownloadExcel(dadosRelatorio);
-        }
-    });
-
-    // 4. Processar, Copiar e Gerar Excel
-    btnProcessar.addEventListener('click', async () => {
-        btnProcessar.disabled = true;
-        btnBaixarNovamente.style.display = 'none';
-        logEl.innerHTML = '';
-        log('Iniciando busca e cópia dos arquivos...');
-
-        const colNome = document.getElementById('colNome').value.trim();
-        const colCpf = document.getElementById('colCpf').value.trim();
-
-        const alvos = listaPlanilha.map((linha, idx) => ({
-            indiceOriginal: idx,
-            linhaOriginal: { ...linha },
-            nomeLimpo: normalizarTexto(linha[colNome]),
-            cpfLimpo: limparCPF(linha[colCpf]),
-            arquivosEncontrados: new Set()
-        }));
-
-        const temAlgumCriterio = alvos.some(a => a.nomeLimpo.length > 2 || a.cpfLimpo.length >= 6);
-        if (!temAlgumCriterio) {
-            log(`ERRO: Nenhum dado válido encontrado nas colunas "${colNome}" ou "${colCpf}". Verifique os nomes das colunas!`, 'err');
-            btnProcessar.disabled = false;
-            return;
-        }
-
-        let totalArquivosLidos = 0;
-        let totalCopiados = 0;
-
-        try {
-            for await (const entry of dirOrigemHandle.values()) {
-                if (entry.kind !== 'file') continue;
-                totalArquivosLidos++;
-
-                const nomeArquivoOriginal = entry.name;
-                const nomeArquivoNormalizado = normalizarTexto(nomeArquivoOriginal);
-                const numerosNoArquivo = limparCPF(nomeArquivoOriginal);
-
-                const matches = alvos.filter(alvo => {
-                    const matchNome = alvo.nomeLimpo.length > 3 && nomeArquivoNormalizado.includes(alvo.nomeLimpo);
-                    const matchCpf = alvo.cpfLimpo.length >= 8 && numerosNoArquivo.includes(alvo.cpfLimpo);
-                    return matchNome || matchCpf;
-                });
-
-                if (matches.length > 0) {
-                    const file = await entry.getFile();
-                    const novoArquivoHandle = await dirDestinoHandle.getFileHandle(nomeArquivoOriginal, { create: true });
-                    const writable = await novoArquivoHandle.createWritable();
-                    await writable.write(file);
-                    await writable.close();
-
-                    totalCopiados++;
-                    for (const m of matches) {
-                        m.arquivosEncontrados.add(nomeArquivoOriginal);
-                    }
-                    log(`✅ Copiado: ${nomeArquivoOriginal}`);
-                }
-            }
-
-            dadosRelatorio = alvos.map(item => {
-                const arquivosLista = Array.from(item.arquivosEncontrados);
-                return {
-                    ...item.linhaOriginal,
-                    Status_Busca: arquivosLista.length > 0 ? 'ENCONTRADO' : 'NAO_ENCONTRADO',
-                    Qtd_Arquivos: arquivosLista.length,
-                    Arquivos_Encontrados: arquivosLista.join(' | ')
-                };
-            });
-
-            const encontradosCount = dadosRelatorio.filter(r => r.Status_Busca === 'ENCONTRADO').length;
-            const naoEncontradosCount = dadosRelatorio.length - encontradosCount;
-
-            log('-----------------------------------------');
-            log(`CONCLUÍDO! Arquivos analisados: ${totalArquivosLidos} | Arquivos copiados: ${totalCopiados}`);
-            log(`Registros encontrados: ${encontradosCount} | Não encontrados: ${naoEncontradosCount}`, 'warn');
-
-            gerarEDownloadExcel(dadosRelatorio);
-            btnBaixarNovamente.style.display = 'block';
-
-        } catch (error) {
-            log(`Erro durante o processamento: ${error.message}`, 'err');
-        } finally {
-            btnProcessar.disabled = false;
-        }
-    });
-</script>
-
+<main>
+    <h1>Ferramentas de arquivos e planilhas</h1>
+    <p>Escolha uma ferramenta para continuar. O processamento acontece no seu navegador.</p>
+    <section class="tools" aria-label="Ferramentas disponíveis">
+        <article class="tool">
+            <h2>Separar arquivos por nome ou CPF</h2>
+            <p>Procure arquivos usando uma planilha de referência, copie os encontrados para outra pasta e gere um relatório Excel.</p>
+            <a href="separador.html">Abrir separador de arquivos</a>
+        </article>
+        <article class="tool">
+            <h2>Comparar duas tabelas</h2>
+            <p>Compare colunas de dois arquivos tabulares com correspondência exata, parcial ou com curingas SQL LIKE.</p>
+            <a href="comparar.html">Abrir comparação de tabelas</a>
+        </article>
+        <article class="tool">
+            <h2>Extrair dados de uma pasta</h2>
+            <p>Leia documentos e planilhas, identifique campos comuns e gere uma linha por arquivo em um Excel.</p>
+            <a href="extrair_arquivos.html">Abrir extração de arquivos</a>
+        </article>
+    </section>
+</main>
 </body>
 </html>
