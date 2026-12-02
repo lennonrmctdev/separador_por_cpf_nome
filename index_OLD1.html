@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Separador de Arquivos por Nome e CPF</title>
+    <!-- Biblioteca para ler Excel diretamente no navegador -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f9;
+            color: #333;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+        .card {
+            background: #fff;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h2 { margin-top: 0; color: #1a73e8; }
+        .step {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background: #fafafa;
+        }
+        .step label { font-weight: bold; display: block; margin-bottom: 8px; }
+        button {
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        button:hover { background-color: #1557b0; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+        .btn-success { background-color: #28a745; width: 100%; font-size: 16px; padding: 14px; }
+        .btn-success:hover { background-color: #218838; }
+        .status-text { margin-left: 10px; font-size: 14px; color: #555; }
+        .config-cols { display: flex; gap: 15px; margin-top: 10px; }
+        .config-cols input { padding: 8px; border: 1px solid #ccc; border-radius: 4px; width: 100%; }
+        #log {
+            margin-top: 20px;
+            background: #1e1e1e;
+            color: #00ff88;
+            padding: 15px;
+            border-radius: 8px;
+            height: 250px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .warn { color: #ffcc00; }
+        .err { color: #ff5555; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>📂 Separador de Arquivos (Nome / CPF)</h2>
+    <p style="font-size: 14px; color: #666;">Use no Google Chrome ou Microsoft Edge. Os arquivos encontrados serão <b>copiados</b> para a pasta de destino.</p>
+
+    <!-- Passo 1: Excel -->
+    <div class="step">
+        <label>1. Selecione a planilha Excel (.xlsx, .xls, .csv):</label>
+        <input type="file" id="excelInput" accept=".xlsx, .xls, .csv" />
+        <div class="config-cols">
+            <div>
+                <small>Nome exato da coluna de <b>Nome</b>:</small>
+                <input type="text" id="colNome" value="Nome" placeholder="Ex: Nome">
+            </div>
+            <div>
+                <small>Nome exato da coluna de <b>CPF</b>:</small>
+                <input type="text" id="colCpf" value="CPF" placeholder="Ex: CPF">
+            </div>
+        </div>
+    </div>
+
+    <!-- Passo 2: Pasta Origem -->
+    <div class="step">
+        <label>2. Pasta onde estão os arquivos bagunçados:</label>
+        <button id="btnOrigem">Selecionar Pasta de Origem</button>
+        <span id="txtOrigem" class="status-text">Nenhuma pasta selecionada</span>
+    </div>
+
+    <!-- Passo 3: Pasta Destino -->
+    <div class="step">
+        <label>3. Pasta para onde os arquivos encontrados irão:</label>
+        <button id="btnDestino">Selecionar Pasta de Destino</button>
+        <span id="txtDestino" class="status-text">Nenhuma pasta selecionada</span>
+    </div>
+
+    <!-- Passo 4: Executar -->
+    <button id="btnProcessar" class="btn-success" disabled>🚀 Iniciar Busca e Separação</button>
+
+    <div id="log">Aguardando configurações...</div>
+</div>
+
+<script>
+    let listaPlanilha = [];
+    let dirOrigemHandle = null;
+    let dirDestinoHandle = null;
+
+    const logEl = document.getElementById('log');
+    const btnProcessar = document.getElementById('btnProcessar');
+
+    function log(msg, type = '') {
+        const span = document.createElement('div');
+        span.className = type;
+        span.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        logEl.appendChild(span);
+        logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    // Remove acentos, espaços extras e deixa em minúsculo
+    function normalizarTexto(texto) {
+        if (!texto) return '';
+        return String(texto)
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+    }
+
+    // Mantém apenas números do CPF
+    function limparCPF(cpf) {
+        if (!cpf) return '';
+        return String(cpf).replace(/\D/g, '');
+    }
+
+    function verificarPronto() {
+        if (listaPlanilha.length > 0 && dirOrigemHandle && dirDestinoHandle) {
+            btnProcessar.disabled = false;
+        }
+    }
+
+    // 1. Leitura do Excel
+    document.getElementById('excelInput').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const data = await file.arrayBuffer();
+        const workbook = XLSX.read(data);
+        const primeiraAba = workbook.Sheets[workbook.SheetNames[0]];
+        listaPlanilha = XLSX.utils.sheet_to_json(primeiraAba);
+
+        log(`Planilha carregada: ${listaPlanilha.length} registros encontrados.`);
+        if (listaPlanilha.length > 0) {
+            log(`Colunas detectadas: ${Object.keys(listaPlanilha[0]).join(', ')}`, 'warn');
+        }
+        verificarPronto();
+    });
+
+    // 2. Selecionar Pasta Origem
+    document.getElementById('btnOrigem').addEventListener('click', async () => {
+        try {
+            dirOrigemHandle = await window.showDirectoryPicker({ mode: 'read' });
+            document.getElementById('txtOrigem').textContent = `📁 ${dirOrigemHandle.name}`;
+            log(`Pasta de origem definida: ${dirOrigemHandle.name}`);
+            verificarPronto();
+        } catch (err) {
+            log('Seleção de origem cancelada.', 'warn');
+        }
+    });
+
+    // 3. Selecionar Pasta Destino
+    document.getElementById('btnDestino').addEventListener('click', async () => {
+        try {
+            dirDestinoHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+            document.getElementById('txtDestino').textContent = `📁 ${dirDestinoHandle.name}`;
+            log(`Pasta de destino definida: ${dirDestinoHandle.name}`);
+            verificarPronto();
+        } catch (err) {
+            log('Seleção de destino cancelada.', 'warn');
+        }
+    });
+
+    // 4. Processar e Copiar Arquivos
+    btnProcessar.addEventListener('click', async () => {
+        btnProcessar.disabled = true;
+        logEl.innerHTML = '';
+        log('Iniciando varredura na pasta de origem...');
+
+        const colNome = document.getElementById('colNome').value.trim();
+        const colCpf = document.getElementById('colCpf').value.trim();
+
+        // Prepara os dados da planilha para busca rápida
+        const alvos = listaPlanilha.map(linha => ({
+            nomeOriginal: linha[colNome] || '',
+            cpfOriginal: linha[colCpf] || '',
+            nomeLimpo: normalizarTexto(linha[colNome]),
+            cpfLimpo: limparCPF(linha[colCpf])
+        })).filter(item => item.nomeLimpo.length > 2 || item.cpfLimpo.length >= 6);
+
+        if (alvos.length === 0) {
+            log(`ERRO: Nenhum dado válido encontrado nas colunas "${colNome}" ou "${colCpf}". Verifique os nomes das colunas!`, 'err');
+            btnProcessar.disabled = false;
+            return;
+        }
+
+        let totalArquivosLidos = 0;
+        let totalCopiados = 0;
+
+        try {
+            for await (const entry of dirOrigemHandle.values()) {
+                if (entry.kind !== 'file') continue;
+                totalArquivosLidos++;
+
+                const nomeArquivoOriginal = entry.name;
+                const nomeArquivoNormalizado = normalizarTexto(nomeArquivoOriginal);
+                const numerosNoArquivo = limparCPF(nomeArquivoOriginal);
+
+                // Verifica se bate com algum Nome OU CPF da planilha
+                const encontrou = alvos.find(alvo => {
+                    const matchNome = alvo.nomeLimpo.length > 3 && nomeArquivoNormalizado.includes(alvo.nomeLimpo);
+                    const matchCpf = alvo.cpfLimpo.length >= 8 && numerosNoArquivo.includes(alvo.cpfLimpo);
+                    return matchNome || matchCpf;
+                });
+
+                if (encontrou) {
+                    const file = await entry.getFile();
+                    const novoArquivoHandle = await dirDestinoHandle.getFileHandle(nomeArquivoOriginal, { create: true });
+                    const writable = await novoArquivoHandle.createWritable();
+                    await writable.write(file);
+                    await writable.close();
+
+                    totalCopiados++;
+                    log(`✅ Copiado: ${nomeArquivoOriginal} (Ref: ${encontrou.nomeOriginal || encontrou.cpfOriginal})`);
+                }
+            }
+
+            log('-----------------------------------------');
+            log(`CONCLUÍDO! Arquivos analisados: ${totalArquivosLidos} | Arquivos separados: ${totalCopiados}`);
+        } catch (error) {
+            log(`Erro durante o processamento: ${error.message}`, 'err');
+        } finally {
+            btnProcessar.disabled = false;
+        }
+    });
+</script>
+
+</body>
+</html>
