@@ -3,75 +3,251 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ferramentas de planilhas e arquivos</title>
+    <meta name="theme-color" content="#0f172a">
+    <title>Central de Arquivos</title>
     <style>
         * { box-sizing: border-box; }
+        :root {
+            --navy: #0f172a;
+            --blue: #2563eb;
+            --blue-dark: #1d4ed8;
+            --text: #172033;
+            --muted: #64748b;
+            --line: #e2e8f0;
+            --surface: #ffffff;
+            --background: #f5f7fb;
+        }
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #f4f6f9;
-            color: #263238;
-            max-width: 900px;
-            margin: 48px auto;
-            padding: 20px;
+            background:
+                radial-gradient(circle at top right, rgba(37, 99, 235, .10), transparent 28rem),
+                var(--background);
+            color: var(--text);
+            min-height: 100vh;
+            margin: 0;
         }
         main {
-            background: #fff;
-            padding: 32px;
-            border-radius: 12px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, .1);
+            width: min(1120px, calc(100% - 32px));
+            margin: 0 auto;
+            padding: 28px 0 48px;
         }
-        h1 { margin-top: 0; color: #1a73e8; }
-        .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 28px; }
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--navy);
+            font-weight: 800;
+        }
+        .brand-mark {
+            display: grid;
+            place-items: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            background: var(--navy);
+            color: #fff;
+        }
+        .privacy {
+            display: none;
+            align-items: center;
+            gap: 7px;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .privacy-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 0 4px rgba(34, 197, 94, .12);
+        }
+        .hero {
+            overflow: hidden;
+            position: relative;
+            padding: 28px 24px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, var(--navy), #1e293b);
+            color: #fff;
+            box-shadow: 0 18px 44px rgba(15, 23, 42, .16);
+        }
+        .hero::after {
+            content: "";
+            position: absolute;
+            right: -70px;
+            bottom: -110px;
+            width: 240px;
+            height: 240px;
+            border: 42px solid rgba(96, 165, 250, .10);
+            border-radius: 50%;
+        }
+        .eyebrow {
+            margin: 0 0 10px;
+            color: #93c5fd;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+        }
+        h1 {
+            max-width: 760px;
+            margin: 0;
+            font-size: clamp(30px, 8vw, 54px);
+            line-height: 1.02;
+            letter-spacing: -.04em;
+        }
+        .hero-text {
+            max-width: 620px;
+            margin: 14px 0 0;
+            color: #cbd5e1;
+            line-height: 1.6;
+        }
+        .tools {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 14px;
+            margin-top: 18px;
+        }
         .tool {
             display: flex;
             flex-direction: column;
-            align-items: flex-start;
-            gap: 12px;
+            min-height: 260px;
             padding: 22px;
-            border: 1px solid #e0e5eb;
-            border-radius: 10px;
-            background: #fafbfd;
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            background: var(--surface);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, .06);
+            transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
         }
-        .tool h2 { margin: 0; font-size: 20px; }
-        .tool p { margin: 0; color: #5f6b76; line-height: 1.5; }
+        .tool:hover {
+            transform: translateY(-3px);
+            border-color: #cbd5e1;
+            box-shadow: 0 16px 36px rgba(15, 23, 42, .10);
+        }
+        .tool-icon {
+            display: grid;
+            place-items: center;
+            width: 46px;
+            height: 46px;
+            margin-bottom: 18px;
+            border-radius: 13px;
+            background: #eff6ff;
+            color: var(--blue);
+        }
+        .tool-icon svg { width: 24px; height: 24px; }
+        .tool h2 { margin: 0; font-size: 21px; letter-spacing: -.02em; }
+        .tool p {
+            flex: 1;
+            margin: 10px 0 20px;
+            color: var(--muted);
+            line-height: 1.55;
+        }
         .tool a {
-            display: inline-block;
-            margin-top: auto;
-            padding: 10px 16px;
-            border-radius: 6px;
-            background: #1a73e8;
-            color: #fff;
-            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 48px;
+            padding: 10px 14px;
+            border: 1px solid #dbe4f0;
+            border-radius: 12px;
+            color: var(--blue-dark);
+            background: #fff;
+            font-weight: 800;
             text-decoration: none;
         }
-        .tool a:hover { background: #1557b0; }
-        @media (max-width: 520px) {
-            body { margin: 16px auto; padding: 12px; }
-            main { padding: 22px; }
+        .tool a:hover {
+            border-color: var(--blue);
+            background: #eff6ff;
+        }
+        .arrow { font-size: 20px; line-height: 1; }
+        footer {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 18px;
+            justify-content: center;
+            margin-top: 22px;
+            color: #94a3b8;
+            font-size: 12px;
+        }
+        @media (min-width: 700px) {
+            main { padding: 36px 0 56px; }
+            .privacy { display: flex; }
+            .hero { padding: 46px 48px; }
+            .tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .tool { min-height: 290px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .tool { transition: none; }
         }
     </style>
 </head>
 <body>
 <main>
-    <h1>Ferramentas de arquivos e planilhas</h1>
-    <p>Escolha uma ferramenta para continuar. O processamento acontece no seu navegador.</p>
+    <nav class="topbar" aria-label="Navegação principal">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 5h16v14H4z"></path>
+                    <path d="M8 9h8M8 13h5"></path>
+                </svg>
+            </span>
+            <span>Central de Arquivos</span>
+        </div>
+        <div class="privacy"><span class="privacy-dot"></span>Processamento local</div>
+    </nav>
+
+    <section class="hero">
+        <p class="eyebrow">Painel principal</p>
+        <h1>Organize seus arquivos com precisão.</h1>
+        <p class="hero-text">Separe documentos, compare planilhas e extraia informações em uma única área de trabalho. Seus dados permanecem no navegador.</p>
+    </section>
+
     <section class="tools" aria-label="Ferramentas disponíveis">
         <article class="tool">
+            <div class="tool-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M3 7h7l2 2h9v10H3z"></path>
+                    <path d="M8 11h8M8 15h5"></path>
+                </svg>
+            </div>
             <h2>Separar arquivos por nome ou CPF</h2>
             <p>Procure arquivos usando uma planilha de referência, copie os encontrados para outra pasta e gere um relatório Excel.</p>
-            <a href="separador.html">Abrir separador de arquivos</a>
+            <a href="separador.html"><span>Abrir separador</span><span class="arrow" aria-hidden="true">→</span></a>
         </article>
         <article class="tool">
+            <div class="tool-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="3" y="4" width="7" height="16" rx="2"></rect>
+                    <rect x="14" y="4" width="7" height="16" rx="2"></rect>
+                    <path d="M12 8v8M9 12h6"></path>
+                </svg>
+            </div>
             <h2>Comparar duas tabelas</h2>
             <p>Compare colunas de dois arquivos tabulares com correspondência exata, parcial ou com curingas SQL LIKE.</p>
-            <a href="comparar.html">Abrir comparação de tabelas</a>
+            <a href="comparar.html"><span>Abrir comparador</span><span class="arrow" aria-hidden="true">→</span></a>
         </article>
         <article class="tool">
+            <div class="tool-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16h16V8z"></path>
+                    <path d="M14 2v6h6M8 13h8M8 17h5"></path>
+                </svg>
+            </div>
             <h2>Extrair dados de uma pasta</h2>
             <p>Leia documentos e planilhas, identifique campos comuns e gere uma linha por arquivo em um Excel.</p>
-            <a href="extrair_arquivos.html">Abrir extração de arquivos</a>
+            <a href="extrair_arquivos.html"><span>Abrir extrator</span><span class="arrow" aria-hidden="true">→</span></a>
         </article>
     </section>
+    <footer>
+        <span>Arquivos processados no dispositivo</span>
+        <span>Sem envio para servidores</span>
+    </footer>
 </main>
 </body>
 </html>

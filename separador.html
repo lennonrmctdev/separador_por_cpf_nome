@@ -79,11 +79,27 @@
         }
         .warn { color: #ffcc00; }
         .err { color: #ff5555; }
+        .back {
+            display: inline-flex;
+            align-items: center;
+            min-height: 40px;
+            margin-bottom: 16px;
+            color: #1d4ed8;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .back:hover { text-decoration: underline; }
+        @media (max-width: 680px) {
+            body { max-width: none; margin: 0; padding: 12px; }
+            .card { padding: 18px; border-radius: 12px; }
+            .config-cols { flex-direction: column; gap: 10px; }
+        }
     </style>
 </head>
 <body>
 
 <div class="card">
+    <a class="back" href="index.html">← Voltar à página inicial</a>
     <h2>📂 Separador de Arquivos + Relatório Excel</h2>
     <p style="font-size: 14px; color: #666;">
         Use no Chrome, Edge ou Brave via Live Server. Os arquivos encontrados são <b>copiados</b> para o destino e uma planilha com o resultado é gerada para download.
